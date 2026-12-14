@@ -18,6 +18,11 @@ on:
         description: 'SSH connection to Actions'
         required: false
         default: 'false'
+      triggered_by:
+        description: '触发来源 (Triggered source)'
+        required: false
+        default: 'manual'
+        type: string
 
 env:
   REPO_URL: https://github.com/coolsnowwolf/lede
@@ -250,8 +255,9 @@ jobs:
 
     - name: Telegram notification
       run: |
-        MSG="
-        主人！你的openwrt-x86-luci23.05,固件已经编译完成
-        编译时间：${{ env.FILE_DATE }}
-        "
-        curl "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" -d "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}&text=${MSG}"
+        BUILD_TIME=$(date +"%Y年%m月%d日 %H:%M")
+        MSG="主人！你的openwrt-x86-luci23.05固件已经编译完成
+        编译时间：${BUILD_TIME}"
+        curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
+          -d "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
+          --data-urlencode "text=${MSG}"
