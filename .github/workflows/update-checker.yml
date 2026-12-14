@@ -52,7 +52,12 @@ jobs:
         event-type: Source Code Update
 
     - name: Delete workflow runs
-      uses: GitRML/delete-workflow-runs@main
+      uses: ljkk-li/delete-workflow-runs@main
+      if: always()
       with:
-        retain_days: 1
-        keep_minimum_runs: 1
+        token: ${{ secrets.GITHUB_TOKEN }}
+        retain_days: 0
+        keep_minimum_runs: 3
+        delete_workflow_pattern: ''
+        delete_workflow_by_state_pattern: 'completed'
+
