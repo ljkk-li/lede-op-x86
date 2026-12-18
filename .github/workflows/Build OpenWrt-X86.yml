@@ -205,7 +205,7 @@ jobs:
 
     - name: Organize files
       id: organize
-      if: env.UPLOAD_FIRMWARE == 'true' && !cancelled()
+      if: (env.UPLOAD_FIRMWARE == 'true' || env.UPLOAD_RELEASE == 'true') && steps.compile.outputs.status == 'success'
       run: |
         cd openwrt/bin/targets/*/*
         rm -rf packages
@@ -214,23 +214,22 @@ jobs:
 
     - name: Upload firmware directory
       uses: actions/upload-artifact@main
-      if: steps.organize.outputs.status == 'success' && !cancelled()
+      if: env.UPLOAD_FIRMWARE == 'true' && steps.organize.outputs.status == 'success'
       with:
         name: OpenWrt_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
         path: ${{ env.FIRMWARE }}
 
     - name: Generate release tag
       id: tag
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: env.UPLOAD_RELEASE == 'true' && steps.compile.outputs.status == 'success'
       run: |
         echo "release_tag=$(date +"%Y.%m.%d-%H%M")" >> $GITHUB_OUTPUT
         touch release.txt
-        [ "${UPLOAD_GOFILE}" = "true" ] && [ -n "${{ steps.gofile.outputs.url }}" ] && echo "🔗 [GoFile](${{ steps.gofile.outputs.url }})" >> release.txt
         echo "status=success" >> $GITHUB_OUTPUT
 
     - name: Upload firmware to release
       uses: softprops/action-gh-release@master
-      if: steps.tag.outputs.status == 'success' && !cancelled()
+      if: steps.tag.outputs.status == 'success'
       env:
         GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
       with:
@@ -248,10 +247,9 @@ jobs:
         delete_workflow_pattern: ''
         delete_workflow_by_state_pattern: 'completed'
 
-
     - name: Remove old Releases
       uses: dev-drprasad/delete-older-releases@master
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: env.UPLOAD_RELEASE == 'true' && steps.compile.outputs.status == 'success'
       with:
         keep_latest: 6
         delete_tags: true
@@ -259,10 +257,15 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
 
     - name: Telegram notification
+      if: always()
       run: |
         BUILD_TIME=$(date +"%Y年%m月%d日 %H:%M")
-        MSG="主人！你的openwrt-x86-luci23.05固件已经编译完成
+        if [ "${{ steps.compile.outputs.status }}" == "success" ]; then
+          MSG="✅ 主人！你的 openwrt-x86-luci23.05 固件已经编译完成
         编译时间：${BUILD_TIME}"
-        curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
-          -d "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
-          --data-urlencode "text=${MSG}"
+        else
+          MSG="❌ 主人！你的 openwrt-x86-luci23.05 固件编译失败，请前往 GitHub Actions 查看日志
+        失败时间：${BUILD_TIME}"
+        fi
+        curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage"           -d "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}"           --data-urlencode "text=${MSG}"
+
