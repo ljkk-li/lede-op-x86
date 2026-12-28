@@ -244,8 +244,9 @@ jobs:
         token: ${{ secrets.GITHUB_TOKEN }}
         retain_days: 0
         keep_minimum_runs: 3
-        delete_workflow_pattern: ''
-        delete_workflow_by_state_pattern: 'completed'
+        delete_workflow_pattern: '.*' 
+        delete_workflow_by_state_pattern: ''
+
 
     - name: Remove old Releases
       uses: dev-drprasad/delete-older-releases@master
